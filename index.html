@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>فروشگاه و نمایشگاه آنلاین</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #f5f6f8; color: #222 }
+    header { background: #174e43; color: white; padding: 18px 5%; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap }
+    header h1 { font-size: 22px; margin: 0 }
+    button, input, select, textarea { font: inherit }
+    button { border: 0; border-radius: 7px; padding: 9px 14px; cursor: pointer; background: #176f5d; color: white }
+    button:hover { filter: brightness(.92) }
+    button.secondary { background: #52616b }
+    button.danger { background: #b83232 }
+    main { width: min(1200px, 94%); margin: 22px auto }
+    .toolbar, .panel { background: white; padding: 16px; border-radius: 10px; margin-bottom: 18px; box-shadow: 0 2px 9px #0000000c }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px }
+    .categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
+    .categories button { background: #e6efec; color: #174e43 }
+    .categories button.active { background: #174e43; color: white }
+    .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px }
+    .card { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px #00000012; display: flex; flex-direction: column }
+    .card img.main-image { width: 100%; height: 150px; object-fit: cover; background: #eee }
+    .thumbs { display: flex; gap: 4px; padding: 6px }
+    .thumbs img { width: 48px; height: 38px; object-fit: cover; cursor: pointer; border: 1px solid #ddd; border-radius: 4px }
+    .card-body { padding: 10px; flex: 1 }
+    .card h3 { font-size: 15px; margin: 3px 0 8px }
+    .muted { color: #687078; font-size: 12px; line-height: 1.8 }
+    .price { font-weight: bold; color: #174e43; margin: 8px 0 }
+    .old-price { color: #888; text-decoration: line-through; font-size: 12px; margin-inline-start: 5px }
+    .card-actions { display: flex; gap: 6px; padding: 0 10px 10px }
+    .card-actions button { flex: 1; padding: 8px 5px; font-size: 12px }
+    .pagination { display: flex; justify-content: center; gap: 8px; margin: 16px }
+    .hidden { display: none !important }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+    label { display: block; font-size: 13px; margin-bottom: 5px }
+    input, select, textarea { width: 100%; border: 1px solid #ccd2d5; border-radius: 6px; padding: 9px; background: white }
+    textarea { min-height: 75px; resize: vertical }
+    .wide { grid-column: 1 / -1 }
+    .preview { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px }
+    .preview img { width: 90px; height: 70px; object-fit: cover; border-radius: 5px }
+    .cart-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee; align-items: center }
+    .cart-row button { padding: 5px 9px }
+    .notice { background: #fff7dc; padding: 10px; border-radius: 6px; font-size: 13px; line-height: 1.8 }
+    #receipt { background: white; padding: 20px; border: 1px dashed #777; margin-top: 15px }
+    footer { text-align: center; padding: 22px; color: #687078; font-size: 13px }
+    @media (max-width: 900px) { .grid { grid-template-columns: repeat(3, 1fr) } }
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: repeat(2, 1fr) }
+      .form-grid { grid-template-columns: 1fr }
+      .wide { grid-column: auto }
+      header h1 { font-size: 18px }
+    }
+    @media print {
+      body * { visibility: hidden }
+      #receipt, #receipt * { visibility: visible }
+      #receipt { position: absolute; inset: 0; border: 0 }
+      .no-print { display: none !important }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>فروشگاه و نمایشگاه آنلاین</h1>
+    <div>
+      <button onclick="showCart()">سبد خرید (<span id="cart-count">۰</span>)</button>
+      <button class="secondary" onclick="adminLogin()">ورود مدیر</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="toolbar">
+      <div>
+        <strong>گروه محصولات و خدمات</strong>
+        <div id="categories" class="categories"></div>
+      </div>
+      <div id="category-title"></div>
+    </section>
+
+    <section id="shop">
+      <div id="products" class="grid"></div>
+      <div class="pagination">
+        <button class="secondary" onclick="changePage(-1)">صفحه قبل</button>
+        <span id="page-label"></span>
+        <button class="secondary" onclick="changePage(1)">صفحه بعد</button>
+      </div>
+    </section>
+
+    <section id="admin-panel" class="panel hidden">
+      <h2>مدیریت فروشگاه</h2>
+      <p class="notice">این ورود آزمایشی است و کد آن در فایل قابل مشاهده است. برای استفاده واقعی، احراز هویت باید سمت سرور انجام شود.</p>
+      <div class="form-grid">
+        <div>
+          <label for="new-category">افزودن گروه جدید</label>
+          <input id="new-category" placeholder="نام گروه">
+        </div>
+        <div style="align-self:end"><button onclick="addCategory()">افزودن گروه</button></div>
+      </div>
+      <hr>
+      <h3>بارگذاری محصول</h3>
+      <form id="product-form" class="form-grid">
+        <div><label>نام محصول</label><input id="p-name" required></div>
+        <div><label>گروه محصول</label><select id="p-category"></select></div>
+        <div class="wide"><label>خلاصه مشخصات</label><textarea id="p-description" required></textarea></div>
+        <div><label>قیمت (تومان)</label><input id="p-price" type="number" min="0" required></div>
+        <div><label>تخفیف (درصد)</label><input id="p-discount" type="number" min="0" max="100" value="0"></div>
+        <div><label>وضعیت موجودی</label>
+          <select id="p-stock"><option value="yes">موجود</option><option value="no">ناموجود</option></select>
+        </div>
+        <div class="wide">
+          <label>سه عکس محصول: روبرو، پهلو و از بالا</label>
+          <input id="p-images" type="file" accept="image/*" multiple required>
+          <small>حداکثر سه عکس انتخاب کنید؛ عکس اول نمای اصلی محصول است.</small>
+          <div id="image-preview" class="preview"></div>
+        </div>
+        <div class="wide"><button type="submit">ثبت و نمایش محصول</button></div>
+      </form>
+      <h3>حذف محصولات</h3>
+      <div id="admin-products"></div>
+    </section>
+
+    <section id="cart-panel" class="panel hidden">
+      <h2>سبد خرید</h2>
+      <div id="cart-items"></div>
+      <p><strong>جمع کل: <span id="cart-total">۰</span> تومان</strong></p>
+      <hr>
+      <h3>ثبت سفارش</h3>
+      <form id="checkout-form" class="form-grid">
+        <div><label>نام خریدار</label><input id="buyer-name" required></div>
+        <div><label>شماره تماس</label><input id="buyer-phone" required></div>
+        <div class="wide"><label>نشانی تحویل</label><textarea id="buyer-address" required></textarea></div>
+        <div class="wide"><label>روش پرداخت</label>
+          <select id="payment-method">
+            <option value="واریز بانکی">واریز بانکی</option>
+            <option value="پرداخت پس از دریافت کالا">پرداخت پس از دریافت کالا</option>
+          </select>
+        </div>
+        <div class="wide notice">شماره حساب نمونه: 111111111111 — پیش از استفاده، آن را با اطلاعات پرداخت واقعی جایگزین کنید. این صفحه پرداخت را تأیید یا پردازش نمی‌کند.</div>
+        <div class="wide"><button type="submit">ثبت سفارش و تهیه رسید</button></div>
+      </form>
+      <div id="receipt" class="hidden"></div>
+      <div id="receipt-actions" class="hidden no-print">
+        <button onclick="window.print()">چاپ رسید</button>
+        <button class="secondary" onclick="emailOrder()">ارسال جزئیات به ایمیل مدیر</button>
+        <button class="secondary" onclick="closeCart()">بازگشت به فروشگاه</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>از خرید شما سپاسگزاریم. برای پیشنهادها و نظرات، با مدیر فروشگاه تماس بگیرید.</footer>
+
+  <script>
+    // ایمیل را با ایمیل مدیر فروشگاه جایگزین کنید.
+    const ADMIN_EMAIL = "admin@example.com";
+    const ADMIN_CODE = "1234"; // صرفاً برای نمونه؛ در سایت واقعی کد را در فرانت‌اند قرار ندهید.
+    const DEFAULT_CATEGORIES = [
+      "مواد غذایی و خوراکی", "سلامتی و بهداشتی",
+      "پوشاک زنانه و مردانه بزرگسال", "پوشاک جوان دختر و پسر",
+      "پوشاک نوجوان دختر و پسر", "پوشاک کودک دختر و پسر",
+      "لوازم خانگی", "صنایع دستی", "صنعتی", "مسکن و ساختمان",
+      "مشاغل و فعالیت‌ها", "کتاب و آموزش", "دیجیتال و الکترونیک",
+      "خدمات", "سایر محصولات"
+    ];
+
+    const read = (key, fallback) => {
+      try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+      catch { return fallback; }
+    };
+    let categories = read("shop_categories", DEFAULT_CATEGORIES);
+    let products = read("shop_products", []);
+    let cart = read("shop_cart", []);
+    let activeCategory = categories[0];
+    let page = 1;
+    let isAdmin = false;
+    let uploadedImages = [];
+
+    const save = () => {
+      localStorage.setItem("shop_categories", JSON.stringify(categories));
+      localStorage.setItem("shop_products", JSON.stringify(products));
+      localStorage.setItem("shop_cart", JSON.stringify(cart));
+    };
+    const esc = value => String(value ?? "").replace(/[&<>"']/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const toman = n => Number(n || 0).toLocaleString("fa-IR");
+    const finalPrice = p => Math.round(Number(p.price) * (100 - Number(p.discount || 0)) / 100);
+
+    function renderCategories() {
+      document.getElementById("categories").innerHTML = categories.map(c =>
+        `<button class="${c === activeCategory ? "active" : ""}" onclick="selectCategory('${esc(c)}')">${esc(c)}</button>`
+      ).join("");
+      document.getElementById("p-category").innerHTML = categories.map(c =>
+        `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      document.getElementById("category-title").textContent = activeCategory;
+    }
+
+    function renderProducts() {
+      const list = products.filter(p => p.category === activeCategory);
+      const pages = Math.max(1, Math.ceil(list.length / 20));
+      if (page > pages) page = pages;
+      const shown = list.slice((page - 1) * 20, page * 20);
+      document.getElementById("page-label").textContent = `صفحه ${page} از ${pages}`;
+      document.getElementById("products").innerHTML = shown.length ? shown.map(p => {
+        const image = p.images && p.images[0] ? p.images[0] : "";
+        const thumbs = (p.images || []).map((src, i) =>
+          `<img src="${esc(src)}" alt="نمای ${i + 1}" onclick="setMainImage('${esc(p.id)}', ${i})">`).join("");
+        return `<article class="card">
+          <img class="main-image" id="main-${esc(p.id)}" src="${esc(image)}" alt="${esc(p.name)}">
+          <div class="thumbs">${thumbs}</div>
+          <div class="card-body">
+            <h3>${esc(p.name)}</h3>
+            <div class="muted">${esc(p.description)}</div>
+            <div class="muted">${p.stock === "yes" ? "موجود" : "ناموجود"}</div>
+            <div class="price">${toman(finalPrice(p))} تومان
+              ${Number(p.discount) ? `<span class="old-price">${toman(p.price)}</span>` : ""}
+            </div>
+          </div>
+          <div class="card-actions">
+            <button onclick="addToCart('${esc(p.id)}')" ${p.stock !== "yes" ? "disabled" : ""}>افزودن به سبد</button>
+            ${isAdmin ? `<button class="danger" onclick="deleteProduct('${esc(p.id)}')">حذف</button>` : ""}
+          </div>
+        </article>`;
+      }).join("") : `<p class="panel">هنوز محصولی در این گروه ثبت نشده است.</p>`;
+      renderAdminProducts();
+    }
+
+    function setMainImage(id, index) {
+      const p = products.find(x => x.id === id);
+      if (p && p.images[index]) document.getElementById("main-" + id).src = p.images[index];
+    }
+    function selectCategory(name) { activeCategory = name; page = 1; renderCategories(); renderProducts(); }
+    function changePage(delta) {
+      const count = products.filter(p => p.category === activeCategory).length;
+      const pages = Math.max(1, Math.ceil(count / 20));
+      page = Math.min(pages, Math.max(1, page + delta));
+      renderProducts();
+    }
+    function adminLogin() {
+      const code = prompt("کد مدیر را وارد کنید:");
+      if (code === ADMIN_CODE) {
+        isAdmin = true;
+        document.getElementById("admin-panel").classList.remove("hidden");
+        renderProducts();
+        alert("ورود آزمایشی مدیر انجام شد.");
+      } else if (code !== null) alert("کد واردشده صحیح نیست.");
+    }
+    function addCategory() {
+      const name = document.getElementById("new-category").value.trim();
+      if (!isAdmin || !name) return;
+      if (!categories.includes(name)) categories.push(name);
+      document.getElementById("new-category").value = "";
+      save(); renderCategories();
+    }
+
+    document.getElementById("p-images").addEventListener("change", async event => {
+      const files = Array.from(event.target.files).slice(0, 3);
+      uploadedImages = await Promise.all(files.map(file => new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      })));
+      document.getElementById("image-preview").innerHTML =
+        uploadedImages.map(src => `<img src="${esc(src)}" alt="پیش‌نمایش">`).join("");
+    });
+
+    document.getElementById("product-form").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!isAdmin || uploadedImages.length !== 3) {
+        alert("برای ثبت محصول، مدیر باید دقیقاً سه عکس انتخاب کند.");
+        return;
+      }
+      products.unshift({
+        id: String(Date.now()) + Math.random().toString(16).slice(2),
+        name: document.getElementById("p-name").value.trim(),
+        category: document.getElementById("p-category").value,
+        description: document.getElementById("p-description").value.trim(),
+        price: Number(document.getElementById("p-price").value),
+        discount: Number(document.getElementById("p-discount").value || 0),
+        stock: document.getElementById("p-stock").value,
+        images: uploadedImages
+      });
+      activeCategory = document.getElementById("p-category").value;
+      page = 1;
+      event.target.reset();
+      uploadedImages = [];
+      document.getElementById("image-preview").innerHTML = "";
+      save(); renderCategories(); renderProducts();
+      alert("محصول در همین مرورگر ثبت و نمایش داده شد.");
+    });
+
+    function renderAdminProducts() {
+      const node = document.getElementById("admin-products");
+      if (!node) return;
+      node.innerHTML = isAdmin ? products.map(p =>
+        `<div class="cart-row"><span>${esc(p.name)} — ${esc(p.category)}</span>
+        <button class="danger" onclick="deleteProduct('${esc(p.id)}')">حذف</button></div>`
+      ).join("") : "";
+    }
+    function deleteProduct(id) {
+      if (!isAdmin || !confirm("این محصول حذف شود؟")) return;
+      products = products.filter(p => p.id !== id);
+      cart = cart.filter(item => item.id !== id);
+      save(); renderProducts(); renderCart();
+    }
+    function addToCart(id) {
+      const p = products.find(x => x.id === id);
+      if (!p || p.stock !== "yes") return;
+      const item = cart.find(x => x.id === id);
+      if (item) item.qty++;
+      else cart.push({ id, qty: 1 });
+      save(); renderCart();
+    }
+    function removeFromCart(id) {
+      cart = cart.filter(x => x.id !== id);
+      save(); renderCart();
+    }
+    function renderCart() {
+      const count = cart.reduce((sum, item) => sum + item.qty, 0);
+      document.getElementById("cart-count").textContent = count.toLocaleString("fa-IR");
+      const rows = cart.map(item => {
+        const p = products.find(x => x.id === item.id);
+        if (!p) return "";
+        return `<div class="cart-row"><span>${esc(p.name)} × ${item.qty}</span>
+          <strong>${toman(finalPrice(p) * item.qty)} تومان</strong>
+          <button class="danger" onclick="removeFromCart('${esc(p.id)}')">حذف</button></div>`;
+      }).join("");
+      document.getElementById("cart-items").innerHTML = rows || "<p>سبد خرید خالی است.</p>";
+      document.getElementById("cart-total").textContent =
+        toman(cart.reduce((sum, item) => {
+          const p = products.find(x => x.id === item.id);
+          return sum + (p ? finalPrice(p) * item.qty : 0);
+        }, 0));
+    }
+    function showCart() {
+      document.getElementById("shop").classList.add("hidden");
+      document.getElementById("admin-panel").classList.add("hidden");
+      document.getElementById("cart-panel").classList.remove("hidden");
+      document.getElementById("receipt").classList.add("hidden");
+      document.getElementById("receipt-actions").classList.add("hidden");
+      document.getElementById("checkout-form").classList.remove("hidden");
+      renderCart();
+      window.scrollTo(0, 0);
+    }
+    function closeCart() {
+      document.getElementById("cart-panel").classList.add("hidden");
+      document.getElementById("shop").classList.remove("hidden");
+      if (isAdmin) document.getElementById("admin-panel").classList.remove("hidden");
+    }
+
+    let latestOrderText = "";
+    document.getElementById("checkout-form").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!cart.length) { alert("سبد خرید خالی است."); return; }
+      const name = document.getElementById("buyer-name").value.trim();
+      const phone = document.getElementById("buyer-phone").value.trim();
+      const address = document.getElementById("buyer-address").value.trim();
+      const method = document.getElementById("payment-method").value;
+      const orderId = "ORD-" + Date.now().toString().slice(-8);
+      const lines = cart.map(item => {
+        const p = products.find(x => x.id === item.id);
+        return p ? `${p.name} × ${item.qty}: ${toman(finalPrice(p) * item.qty)} تومان` : "";
+      }).filter(Boolean);
+      const total = cart.reduce((sum, item) => {
+        const p = products.find(x => x.id === item.id);
+        return sum + (p ? finalPrice(p) * item.qty : 0);
+      }, 0);
+      latestOrderText =
+        `شماره سفارش: ${orderId}\nنام خریدار: ${name}\nتلفن: ${phone}\nنشانی: ${address}\n` +
+        `روش پرداخت: ${method}\nاقلام:\n${lines.join("\n")}\nجمع کل: ${toman(total)} تومان`;
+      document.getElementById("receipt").innerHTML =
+        `<h2>رسید سفارش</h2><p>از خرید شما سپاسگزاریم.</p>
+        <p><strong>شماره سفارش:</strong> ${esc(orderId)}</p>
+        <p><strong>نام خریدار:</strong> ${esc(name)}</p>
+        <p><strong>تلفن:</strong> ${esc(phone)}</p>
+        <p><strong>نشانی:</strong> ${esc(address)}</p>
+        <p><strong>روش پرداخت:</strong> ${esc(method)}</p>
+        <ul>${lines.map(line => `<li>${esc(line)}</li>`).join("")}</ul>
+        <h3>جمع کل: ${toman(total)} تومان</h3>`;
+      document.getElementById("checkout-form").classList.add("hidden");
+      document.getElementById("receipt").classList.remove("hidden");
+      document.getElementById("receipt-actions").classList.remove("hidden");
+      cart = []; save(); renderCart();
+    });
+    function emailOrder() {
+      const subject = encodeURIComponent("سفارش جدید فروشگاه");
+      const body = encodeURIComponent(latestOrderText);
+      window.location.href = `mailto:${encodeURIComponent(ADMIN_EMAIL)}?subject=${subject}&body=${body}`;
+    }
+
+    renderCategories();
+    renderProducts();
+    renderCart();
+  </script>
+</body>
+</html>
